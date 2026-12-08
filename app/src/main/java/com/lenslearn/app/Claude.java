@@ -12,7 +12,10 @@ import java.nio.charset.StandardCharsets;
 
 /** Calls the Anthropic Messages API. Run off the main thread. */
 public final class Claude {
-    public static final String MODEL = "claude-haiku-5-5";
+    /** Quick, cheap first look. */
+    public static final String FAST = "claude-haiku-5-5";
+    /** Second look when the first one is unsure. */
+    public static final String STRONG = "claude-sonnet-5-5";
 
     public static final class ApiError extends Exception {
         public final int status;
@@ -31,12 +34,12 @@ public final class Claude {
             " \"ex\":\"a very short, simple sentence in " + l.en + " using the word\",\n" +
             " \"exTr\":\"that sentence's pronunciation in simple English letters\",\n" +
             " \"exHe\":\"that sentence in Hebrew\",\n" +
-            " \"confidence\":\"high|medium|low\",\n" +
+            " \"confidence\":\"high only if you are sure of the exact object (not just its category), medium if it could be something similar, low if you are guessing\",\n" +
             " \"alts\":[{\"he\":\"another possible Hebrew name\",\"target\":\"its " + l.en + " word\"}]}\n" +
             "alts: 0 to 2 other likely identifications, only when unsure.";
     }
 
-    public static JSONObject identify(String key, Lang l, String jpegBase64) throws Exception {
+    public static JSONObject identify(String key, Lang l, String jpegBase64, String model) throws Exception {
         String prompt = "You help a Hebrew speaker learn " + l.en + " by naming things they photograph. " +
             "Identify the single most prominent everyday object in the photo (ignore the background; if the main subject is a person, " +
             "name a visible object or clothing item instead and never identify the person). " +
@@ -45,7 +48,16 @@ public final class Claude {
         content.put(new JSONObject().put("type", "image").put("source", new JSONObject()
             .put("type", "base64").put("media_type", "image/jpeg").put("data", jpegBase64)));
         content.put(new JSONObject().put("type", "text").put("text", prompt));
-        return ask(key, content);
+        return ask(key, content, model);
+    }
+
+    /** True when the quick answer should be checked by the stronger model. */
+    public static boolean unsure(JSONObject r) {
+        if (r == null || !r.optBoolean("found", true)) return true;
+        if (!"high".equals(r.optString("confidence"))) return true;
+        JSONArray a = r.optJSONArray("alts");
+        if (a != null && a.length() > 0) return true;
+        return r.optString("target").trim().isEmpty() || r.optString("he").trim().isEmpty();
     }
 
     public static JSONObject translate(String key, Lang l, String hebrew) throws Exception {
@@ -53,7 +65,7 @@ public final class Claude {
             hebrew.replace("\"", "") + "\". Trust this name (fix only obvious spelling) and give its " + l.en + " word.\n" + fields(l);
         JSONArray content = new JSONArray();
         content.put(new JSONObject().put("type", "text").put("text", prompt));
-        return ask(key, content);
+        return ask(key, content, FAST);
     }
 
     /** Judges a pronunciation attempt from what the phone's speech recogniser heard. */
@@ -79,12 +91,12 @@ public final class Claude {
             "close = understandable but an obvious slip, or the right word appears only lower in the list.";
         JSONArray content = new JSONArray();
         content.put(new JSONObject().put("type", "text").put("text", prompt));
-        return ask(key, content);
+        return ask(key, content, FAST);
     }
 
-    private static JSONObject ask(String key, JSONArray content) throws Exception {
+    private static JSONObject ask(String key, JSONArray content, String model) throws Exception {
         JSONObject body = new JSONObject()
-            .put("model", MODEL)
+            .put("model", model)
             .put("max_tokens", 1024)
             .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content)));
 

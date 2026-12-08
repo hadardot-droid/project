@@ -11,6 +11,7 @@ public final class Word {
     public String id = "", lang = "en", he = "", target = "", translit = "", roman = "", heRead = "",
             gender = "", ex = "", exTr = "", exHe = "", conf = "", img = "";
     public long time;
+    public boolean precise; // identified by the stronger model; not saved
     public final List<String[]> alts = new ArrayList<>(); // {he, target}, not saved
 
     static String s(JSONObject o, String k) {

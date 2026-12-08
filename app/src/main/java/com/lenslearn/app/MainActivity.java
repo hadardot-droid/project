@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private Lang lang;
     private Word current;
     private Bitmap currentThumb;
+    private String currentB64; // the last photo, kept for a second, more precise look
     private Uri pendingUri;
     private boolean busy;
 
@@ -382,24 +383,53 @@ public class MainActivity extends Activity {
         tvHint.setVisibility(View.GONE);
         tag.setVisibility(View.GONE);
         msg(null);
-        setBusy(true);
 
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         big.compress(Bitmap.CompressFormat.JPEG, 85, bo);
-        String b64 = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+        currentB64 = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+        identify(currentB64, false, null);
+    }
+
+    /**
+     * Two stages: the quick model looks first; if it is unsure, the stronger model looks again.
+     * With preciseOnly the stronger model looks straight away (the person said the answer was wrong).
+     */
+    private void identify(String b64, boolean preciseOnly, Word replace) {
         final Lang l = lang;
         final String k = key();
+        setBusy(true, preciseOnly ? "בודק שוב בזיהוי מדויק…" : "מזהה את החפץ…");
         new Thread(() -> {
             try {
-                JSONObject r = Claude.identify(k, l, b64);
+                JSONObject r = null;
+                boolean precise = preciseOnly;
+                if (!preciseOnly) {
+                    try {
+                        r = Claude.identify(k, l, b64, Claude.FAST);
+                    } catch (Claude.ApiError e) {
+                        if (e.status == 401 || e.status == 403) throw e;
+                    }
+                }
+                if (preciseOnly || Claude.unsure(r)) {
+                    if (!preciseOnly) runOnUiThread(() -> setBusy(true, "בודק שוב בזיהוי מדויק…"));
+                    try {
+                        r = Claude.identify(k, l, b64, Claude.STRONG);
+                        precise = true;
+                    } catch (Exception e) {
+                        if (r == null) throw e; // nothing to fall back on
+                    }
+                }
+                final JSONObject res = r;
+                final boolean wasPrecise = precise;
                 runOnUiThread(() -> {
                     setBusy(false);
-                    if (!r.optBoolean("found", true)) {
-                        String why = r.optString("why", "");
+                    if (!res.optBoolean("found", true)) {
+                        String why = res.optString("why", "");
                         msg("לא הצלחתי לזהות חפץ" + (why.isEmpty() ? "." : ": " + why) + "\nנסו לצלם מקרוב, באור טוב, חפץ אחד במרכז.");
                         return;
                     }
-                    current = Word.fromAnswer(r, l.code);
+                    if (replace != null && replace.lang.equals(l.code) && store.words.contains(replace)) store.delete(replace);
+                    current = Word.fromAnswer(res, l.code);
+                    current.precise = wasPrecise;
                     saveCurrent();
                     showTag();
                 });
@@ -450,7 +480,7 @@ public class MainActivity extends Activity {
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         box.setPadding(pad, pad / 2, pad, 0);
         box.addView(et, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
             .setTitle("מה החפץ בתמונה?")
             .setMessage("כתבו בעברית את השם הנכון, ואתרגם אותו מחדש.")
             .setView(box)
@@ -458,8 +488,12 @@ public class MainActivity extends Activity {
                 String v = et.getText().toString().trim();
                 if (!v.isEmpty()) retranslate(v, true);
             })
-            .setNegativeButton("ביטול", null)
-            .show();
+            .setNegativeButton("ביטול", null);
+        if (currentB64 != null && !current.precise) {
+            b.setMessage("אפשר לבקש מ-Claude להסתכל שוב על התמונה בזיהוי מדויק יותר, או לכתוב בעברית את השם הנכון.");
+            b.setNeutralButton("זיהוי מדויק", (d, w) -> identify(currentB64, true, current));
+        }
+        b.show();
     }
 
     private void fail(Exception e) {
@@ -814,6 +848,7 @@ public class MainActivity extends Activity {
     /** Opens a saved word in the tag view. */
     private void openWord(Word w) {
         current = w;
+        currentB64 = null;
         w.alts.clear();
         w.conf = "";
         File f = store.image(w);
