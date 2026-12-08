@@ -1,51 +1,97 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Palette: tomato for actions, tag yellow only for the word tag, warm ink and mist. -->
     <color name="red">#FF5A36</color>
     <color name="tag">#FFD23F</color>
-    <color name="ink">#161616</color>
-    <color name="soft">#6B6660</color>
-    <color name="card">#F7F4EF</color>
-    <color name="line">#E8E3DC</color>
+    <color name="tagInk">#1B1600</color>
+    <color name="ink">#1C1A17</color>
+    <color name="soft">#77716A</color>
+    <color name="card">#F3F1EC</color>
+    <color name="line">#E6E2DA</color>
+    <color name="leaf">#2E9E5B</color>
 
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/rubik</item>
         <item name="android:statusBarColor">@color/red</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:colorAccent">@color/red</item>
         <item name="android:colorPrimary">@color/red</item>
+        <item name="android:colorControlActivated">@color/red</item>
+        <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:buttonStyle">@style/Btn</item>
+        <item name="android:alertDialogTheme">@style/DialogTheme</item>
     </style>
 
-    <style name="Tab">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">48dp</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:background">@android:color/transparent</item>
-        <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:textStyle">bold</item>
+    <style name="DialogTheme" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:fontFamily">@font/rubik</item>
+        <item name="android:colorAccent">@color/red</item>
+    </style>
+
+    <style name="Btn" parent="android:Widget.Material.Button">
+        <item name="android:fontFamily">@font/rubik</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textFontWeight">500</item>
         <item name="android:stateListAnimator">@null</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:minWidth">0dp</item>
     </style>
 
-    <style name="BigBtn">
+    <!-- Bottom navigation item -->
+    <style name="NavItem">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:drawablePadding">2dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/soft</item>
+        <item name="android:drawableTint">@color/soft</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- Primary action: tomato, full height -->
+    <style name="BigBtn" parent="Btn">
         <item name="android:layout_height">56dp</item>
         <item name="android:textSize">17sp</item>
-        <item name="android:textStyle">bold</item>
         <item name="android:textColor">#FFFFFF</item>
         <item name="android:background">@drawable/btn_red</item>
-        <item name="android:stateListAnimator">@null</item>
+        <item name="android:drawableTint">#FFFFFF</item>
+        <item name="android:drawablePadding">10dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:gravity">center</item>
     </style>
 
-    <style name="SmallBtn">
+    <!-- Small outlined pill on the yellow tag -->
+    <style name="TagPill" parent="Btn">
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">46dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/tag</item>
-        <item name="android:background">@drawable/btn_ink</item>
-        <item name="android:stateListAnimator">@null</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/tagInk</item>
+        <item name="android:background">@drawable/pill_on_tag</item>
         <item name="android:layout_marginEnd">8dp</item>
+    </style>
+
+    <!-- Secondary action on white -->
+    <style name="GhostBtn" parent="Btn">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:background">@drawable/btn_ghost</item>
+    </style>
+
+    <style name="InkBtn" parent="GhostBtn">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:background">@drawable/btn_ink</item>
     </style>
 </resources>

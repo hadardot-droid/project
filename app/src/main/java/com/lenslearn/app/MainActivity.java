@@ -60,7 +60,10 @@ public class MainActivity extends Activity {
     private boolean busy;
 
     private View viewCam, viewWords, viewPrac, tag, busyOverlay, exBox;
-    private Button tabCam, tabWords, tabPrac;
+    private TextView tabCam, tabWords, tabPrac;
+    private android.widget.ScrollView camScroll;
+    private Button btnCamera, btnFix;
+    private View keyCard, wordsEmpty;
     private ImageView imgShot;
     private TextView tvHint, tvMsg, tvHe, tvConf, tvTarget, tvTranslit, tvMeta, tvEx, tvExTr, tvExHe, tvAltsLabel, tvSaved;
     private LinearLayout altsRow;
@@ -99,7 +102,7 @@ public class MainActivity extends Activity {
         setupPractice();
         showTab(0);
 
-        if (key().isEmpty()) askKey(null);
+        updateKeyCard();
     }
 
     @Override
@@ -124,6 +127,11 @@ public class MainActivity extends Activity {
 
     private void bindViews() {
         viewCam = findViewById(R.id.viewCam);
+        camScroll = findViewById(R.id.camScroll);
+        btnCamera = findViewById(R.id.btnCamera);
+        btnFix = findViewById(R.id.btnFix);
+        keyCard = findViewById(R.id.keyCard);
+        wordsEmpty = findViewById(R.id.wordsEmpty);
         viewWords = findViewById(R.id.viewWords);
         viewPrac = findViewById(R.id.viewPrac);
         tabCam = findViewById(R.id.tabCam);
@@ -148,6 +156,10 @@ public class MainActivity extends Activity {
         tvSaved = findViewById(R.id.tvSaved);
         btnSentence = findViewById(R.id.btnSentence);
         findViewById(R.id.btnSettings).setOnClickListener(v -> askKey(null));
+        findViewById(R.id.btnAddKey).setOnClickListener(v -> askKey(null));
+        View.OnClickListener goShoot = v -> { showTab(0); btnCamera.performClick(); };
+        findViewById(R.id.btnEmptyShoot).setOnClickListener(goShoot);
+        findViewById(R.id.btnPracShoot).setOnClickListener(goShoot);
         pronTag = findViewById(R.id.pronTag);
         pronPrac = findViewById(R.id.pronPrac);
         pronTag.findViewById(R.id.btnMic).setOnClickListener(v -> startPron(pronTag, current));
@@ -183,14 +195,18 @@ public class MainActivity extends Activity {
     }
 
     private void showTab(int i) {
-        Button[] tabs = {tabCam, tabWords, tabPrac};
+        TextView[] tabs = {tabCam, tabWords, tabPrac};
         View[] views = {viewCam, viewWords, viewPrac};
         for (int k = 0; k < 3; k++) {
             boolean on = k == i;
-            tabs[k].setBackgroundResource(on ? R.drawable.tab_on : android.R.color.transparent);
-            tabs[k].setTextColor(on ? getColor(R.color.ink) : 0xFFFFFFFF);
+            int c = getColor(on ? R.color.red : R.color.soft);
+            tabs[k].setTextColor(c);
+            tabs[k].setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(c));
+            tabs[k].setTypeface(tabs[k].getTypeface(), on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            tabs[k].setSelected(on);
             views[k].setVisibility(on ? View.VISIBLE : View.GONE);
         }
+        if (i != 0) pron.stop();
         if (i == 1) refreshWords();
         if (i == 2) startPractice();
         updateCount();
@@ -203,6 +219,10 @@ public class MainActivity extends Activity {
 
     // ---------------- API key ----------------
     private String key() { return prefs.getString("key", "").trim(); }
+
+    private void updateKeyCard() {
+        keyCard.setVisibility(key().isEmpty() ? View.VISIBLE : View.GONE);
+    }
 
     private void askKey(Runnable then) {
         EditText et = new EditText(this);
@@ -219,6 +239,7 @@ public class MainActivity extends Activity {
             .setView(box)
             .setPositiveButton("שמירה", (d, w) -> {
                 prefs.edit().putString("key", et.getText().toString().trim()).apply();
+                updateKeyCard();
                 if (then != null && !key().isEmpty()) then.run();
             })
             .setNegativeButton("ביטול", null)
@@ -394,7 +415,7 @@ public class MainActivity extends Activity {
         final Lang l = lang;
         final String k = key();
         if (k.isEmpty()) { askKey(() -> retranslate(hebrew, replaceOld)); return; }
-        setBusy(true);
+        setBusy(true, "מתרגם…");
         new Thread(() -> {
             try {
                 JSONObject r = Claude.translate(k, l, hebrew);
@@ -417,7 +438,7 @@ public class MainActivity extends Activity {
     private void saveCurrent() {
         if (current.target.isEmpty()) return;
         boolean dup = store.save(current, currentThumb);
-        tvSaved.setText(dup ? "✓ המילה כבר הייתה באוצר המילים, עודכנה" : "✓ נשמר לאוצר המילים");
+        tvSaved.setText(dup ? "כבר באוצר המילים" : "נשמר לאוצר המילים");
         updateCount();
     }
 
@@ -455,7 +476,10 @@ public class MainActivity extends Activity {
         msg("משהו השתבש בזיהוי. נסו שוב.");
     }
 
-    private void setBusy(boolean b) {
+    private void setBusy(boolean b) { setBusy(b, "מזהה את החפץ…"); }
+
+    private void setBusy(boolean b, String label) {
+        ((TextView) findViewById(R.id.tvBusy)).setText(label);
         busy = b;
         busyOverlay.setVisibility(b ? View.VISIBLE : View.GONE);
     }
@@ -468,9 +492,12 @@ public class MainActivity extends Activity {
     private void showTag() {
         Word w = current;
         Lang l = Lang.of(w.lang);
-        tvHe.setText("בעברית: " + w.he);
-        String conf = "high".equals(w.conf) ? "זיהוי בטוח" : "medium".equals(w.conf) ? "כנראה" : "low".equals(w.conf) ? "לא בטוח" : "";
-        tvConf.setText(l.he + (conf.isEmpty() ? "" : " · " + conf));
+        boolean fresh = !w.conf.isEmpty();
+        tvHe.setText((fresh ? "זיהיתי: " : "בעברית: ") + w.he);
+        String conf = "high".equals(w.conf) ? "" : "medium".equals(w.conf) ? "כנראה" : "low".equals(w.conf) ? "לא בטוח" : l.he;
+        tvConf.setText(conf);
+        tvConf.setVisibility(conf.isEmpty() ? View.GONE : View.VISIBLE);
+        btnFix.setText("זה לא " + w.he + "? תקנו");
         tvTarget.setText(w.target);
         tvTranslit.setText(w.translit);
         tvMeta.setText(meta(w));
@@ -490,7 +517,8 @@ public class MainActivity extends Activity {
             b.setText(a[0]);
             b.setAllCaps(false);
             b.setTextColor(0xFF1B1600);
-            b.setBackgroundResource(R.drawable.example_bg);
+            b.setBackgroundResource(R.drawable.pill_on_tag);
+            b.setPadding((int) (14 * getResources().getDisplayMetrics().density), 0, (int) (14 * getResources().getDisplayMetrics().density), 0);
             b.setStateListAnimator(null);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 (int) (42 * getResources().getDisplayMetrics().density));
@@ -499,15 +527,17 @@ public class MainActivity extends Activity {
             altsRow.addView(b, lp);
         }
         clearPron(pronTag);
+        msg(null);
         tag.setVisibility(View.VISIBLE);
-        viewCam.post(() -> ((android.widget.ScrollView) viewCam).smoothScrollTo(0, tag.getTop()));
+        btnCamera.setText("צלמו חפץ נוסף");
+        camScroll.post(() -> camScroll.smoothScrollTo(0, Math.max(0, tag.getTop() - (int) (140 * getResources().getDisplayMetrics().density))));
     }
 
     private static String meta(Word w) {
         StringBuilder sb = new StringBuilder();
         if (!w.roman.isEmpty()) sb.append(w.roman);
-        if (!w.heRead.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append("נשמע כמו: ").append(w.heRead); }
-        if (!w.gender.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(w.gender); }
+        if (!w.heRead.isEmpty()) { if (sb.length() > 0) sb.append('\n'); sb.append("נשמע כמו: ").append(w.heRead); }
+        if (!w.gender.isEmpty()) { if (sb.length() > 0) sb.append(w.heRead.isEmpty() ? "\n" : ", "); sb.append("מין דקדוקי: ").append(w.gender); }
         return sb.toString();
     }
 
@@ -580,11 +610,11 @@ public class MainActivity extends Activity {
         if (tts != null) tts.stop();
         Button b = root.findViewById(R.id.btnMic);
         b.setEnabled(false);
-        b.setText("🎙️ רגע…");
+        b.setText("רגע…");
         root.findViewById(R.id.pronResult).setVisibility(View.GONE);
         final Lang l = Lang.of(w.lang);
         pron.listen(this, l.bcp, new Pronounce.Callback() {
-            @Override public void onListening() { b.setText("🎙️ מקשיב… אמרו: " + w.target); }
+            @Override public void onListening() { b.setText("מקשיב… אמרו עכשיו: " + w.target); }
 
             @Override public void onHeard(List<String> heard, float[] conf) {
                 root.post(pron::stop);
@@ -612,11 +642,13 @@ public class MainActivity extends Activity {
                     String verdict = res.optString("verdict", "close");
                     String best = res.optString("heard", heard.get(0));
                     String bestTr = res.optString("heardTr", "");
+                    if (root == pronPrac && !"wrong".equals(verdict)) revealAnswer(false);
                     showPron(root, verdict, title(verdict, res.optInt("score", -1)),
                         "הטלפון שמע: " + best + (bestTr.isEmpty() ? "" : "  (" + bestTr + ")"),
                         res.optString("feedback", ""));
                 } else {
                     boolean ok = Pronounce.roughMatch(w.target, heard);
+                    if (root == pronPrac && ok) revealAnswer(false);
                     showPron(root, ok ? "correct" : "wrong", title(ok ? "correct" : "wrong", -1),
                         "הטלפון שמע: " + heard.get(0),
                         ok ? "" : "הקשיבו שוב להגייה, נסו לאט ולפי התעתיק: " + w.translit);
@@ -626,8 +658,8 @@ public class MainActivity extends Activity {
     }
 
     private static String title(String verdict, int score) {
-        String t = "correct".equals(verdict) ? "✓ מצוין! הגייה נכונה" : "close".equals(verdict) ? "כמעט! עוד ניסיון" : "✗ עוד לא. נסו שוב";
-        return score >= 0 ? t + "  ·  " + score + "/100" : t;
+        String t = "correct".equals(verdict) ? "מצוין, הגייה נכונה" : "close".equals(verdict) ? "כמעט. עוד ניסיון אחד" : "עוד לא. נסו שוב";
+        return score >= 0 ? t + " (" + score + "/100)" : t;
     }
 
     private void showPron(View root, String verdict, String title, String heard, String tip) {
@@ -648,7 +680,7 @@ public class MainActivity extends Activity {
         if (root == null) return;
         Button b = root.findViewById(R.id.btnMic);
         b.setEnabled(true);
-        b.setText("🎤 נסו להגיד בעצמכם");
+        b.setText(root == pronPrac ? "אמרו את המילה" : "נסו להגיד בעצמכם");
     }
 
     private void clearPron(View root) {
@@ -665,6 +697,7 @@ public class MainActivity extends Activity {
         tvWordsEmpty = findViewById(R.id.tvWordsEmpty);
         adapter = new WordAdapter();
         list.setAdapter(adapter);
+        list.setOnItemClickListener((p, v, pos, id) -> { if (pos < shown.size()) openWord(shown.get(pos)); });
         List<String> names = new ArrayList<>();
         names.add("כל השפות");
         for (Lang l : Lang.ALL) names.add(l.he);
@@ -694,8 +727,9 @@ public class MainActivity extends Activity {
         }
         adapter.notifyDataSetChanged();
         boolean none = store.words.isEmpty();
-        tvWordsEmpty.setText(none ? "עוד אין מילים.\nכל חפץ שתצלמו יישמר כאן אוטומטית." : "לא נמצאו מילים.\nנסו חיפוש אחר או שפה אחרת.");
-        tvWordsEmpty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
+        tvWordsEmpty.setText(none ? "עוד אין כאן מילים.\nכל חפץ שתצלמו יישמר כאן, עם התמונה שלו." : "לא נמצאו מילים.\nנסו חיפוש אחר או שפה אחרת.");
+        findViewById(R.id.btnEmptyShoot).setVisibility(none ? View.VISIBLE : View.GONE);
+        wordsEmpty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
         list.setVisibility(shown.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
@@ -730,11 +764,7 @@ public class MainActivity extends Activity {
 
     // ---------------- practice ----------------
     private void setupPractice() {
-        findViewById(R.id.btnReveal).setOnClickListener(v -> {
-            findViewById(R.id.pracAns).setVisibility(View.VISIBLE);
-            v.setVisibility(View.GONE);
-            if (!deck.isEmpty()) speak(deck.get(deckPos), false, false);
-        });
+        findViewById(R.id.btnReveal).setOnClickListener(v -> revealAnswer(true));
         findViewById(R.id.btnPracPlay).setOnClickListener(v -> { if (!deck.isEmpty()) speak(deck.get(deckPos), false, false); });
         findViewById(R.id.btnNext).setOnClickListener(v -> {
             deckPos++;
@@ -747,10 +777,11 @@ public class MainActivity extends Activity {
         for (Word w : store.words) if (w.lang.equals(lang.code)) deck.add(w);
         Collections.shuffle(deck);
         deckPos = 0;
-        TextView empty = findViewById(R.id.tvPracEmpty);
+        TextView emptyText = findViewById(R.id.tvPracEmpty);
+        View empty = findViewById(R.id.pracEmpty);
         View card = findViewById(R.id.pracCard);
         if (deck.isEmpty()) {
-            empty.setText("אין עדיין מילים ב" + lang.he + ".\nצלמו כמה חפצים, ואז חזרו לכאן לתרגל.");
+            emptyText.setText("עוד אין מילים ב" + lang.he + " לתרגול.\nצלמו כמה חפצים, והם יחכו לכם כאן.");
             empty.setVisibility(View.VISIBLE);
             card.setVisibility(View.GONE);
             return;
@@ -763,13 +794,35 @@ public class MainActivity extends Activity {
     private void drawCard() {
         Word w = deck.get(deckPos);
         loadThumb(findViewById(R.id.imgPrac), w);
-        ((TextView) findViewById(R.id.tvPracQ)).setText("איך אומרים ב" + Lang.of(w.lang).he + ": " + w.he + "?");
+        ((TextView) findViewById(R.id.tvPracQ)).setText("איך אומרים \"" + w.he + "\" ב" + Lang.of(w.lang).he + "?");
         ((TextView) findViewById(R.id.tvPracTarget)).setText(w.target);
         ((TextView) findViewById(R.id.tvPracTr)).setText(w.translit);
         ((TextView) findViewById(R.id.tvPracRead)).setText(w.heRead.isEmpty() ? "" : "נשמע כמו: " + w.heRead);
         findViewById(R.id.pracAns).setVisibility(View.GONE);
         findViewById(R.id.btnReveal).setVisibility(View.VISIBLE);
         clearPron(pronPrac);
-        ((TextView) findViewById(R.id.tvPracCount)).setText((deckPos + 1) + " מתוך " + deck.size());
+        ((TextView) findViewById(R.id.tvPracCount)).setText("מילה " + (deckPos + 1) + " מתוך " + deck.size());
+        ((Button) findViewById(R.id.btnNext)).setText(deckPos + 1 >= deck.size() ? "סבב חדש" : "המילה הבאה");
+    }
+
+    private void revealAnswer(boolean speakIt) {
+        findViewById(R.id.pracAns).setVisibility(View.VISIBLE);
+        findViewById(R.id.btnReveal).setVisibility(View.GONE);
+        if (speakIt && !deck.isEmpty()) speak(deck.get(deckPos), false, false);
+    }
+
+    /** Opens a saved word in the tag view. */
+    private void openWord(Word w) {
+        current = w;
+        w.alts.clear();
+        w.conf = "";
+        File f = store.image(w);
+        currentThumb = f != null && f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+        imgShot.setImageBitmap(currentThumb);
+        imgShot.setVisibility(currentThumb != null ? View.VISIBLE : View.GONE);
+        tvHint.setVisibility(currentThumb != null ? View.GONE : View.VISIBLE);
+        tvSaved.setText("שמור באוצר המילים");
+        showTab(0);
+        showTag();
     }
 }

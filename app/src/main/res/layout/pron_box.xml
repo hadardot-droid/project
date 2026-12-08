@@ -2,19 +2,22 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="12dp"
+    android:layout_marginTop="14dp"
     android:orientation="vertical">
 
     <Button
         android:id="@+id/btnMic"
+        style="@style/InkBtn"
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:background="@drawable/btn_red"
-        android:stateListAnimator="@null"
-        android:text="🎤 נסו להגיד בעצמכם"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:drawableStart="@drawable/ic_mic"
+        android:drawableTint="#FFFFFF"
+        android:drawablePadding="8dp"
+        android:gravity="center"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:text="נסו להגיד בעצמכם"
+        android:textSize="16sp" />
 
     <LinearLayout
         android:id="@+id/pronResult"
@@ -30,8 +33,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="@color/ink"
-            android:textSize="19sp"
-            android:textStyle="bold" />
+            android:textFontWeight="700"
+            android:textSize="18sp" />
 
         <TextView
             android:id="@+id/tvPronHeard"
@@ -46,6 +49,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:lineSpacingExtra="2dp"
             android:textColor="@color/ink"
             android:textSize="16sp" />
     </LinearLayout>

@@ -2,41 +2,38 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/card_bg"
+    android:background="?android:attr/selectableItemBackground"
     android:descendantFocusability="blocksDescendants"
     android:gravity="center_vertical"
     android:layoutDirection="rtl"
     android:orientation="horizontal"
-    android:padding="10dp">
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
 
     <ImageView
         android:id="@+id/img"
-        android:layout_width="84dp"
-        android:layout_height="84dp"
-        android:background="#2A2724"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:background="@drawable/thumb_bg"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="14dp"
         android:layout_weight="1"
         android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/tvLang"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/soft"
-            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/tvTarget"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="@color/ink"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textDirection="anyRtl"
+            android:textFontWeight="700"
+            android:textSize="21sp" />
 
         <TextView
             android:id="@+id/tvTr"
@@ -44,7 +41,7 @@
             android:layout_height="wrap_content"
             android:textColor="@color/soft"
             android:textDirection="ltr"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/tvHe"
@@ -52,27 +49,33 @@
             android:layout_height="wrap_content"
             android:textColor="@color/ink"
             android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/tvLang"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/soft"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <Button
+    <ImageButton
         android:id="@+id/btnPlay"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="@drawable/btn_ink"
+        android:background="@drawable/round_ink"
+        android:contentDescription="השמעה"
         android:focusable="false"
-        android:stateListAnimator="@null"
-        android:text="🔊"
-        android:textSize="18sp" />
+        android:src="@drawable/ic_speaker"
+        android:tint="@color/tag" />
 
-    <Button
+    <ImageButton
         android:id="@+id/btnDel"
         android:layout_width="44dp"
         android:layout_height="48dp"
-        android:layout_marginStart="6dp"
-        android:background="@android:color/transparent"
+        android:layout_marginStart="2dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="מחיקה"
         android:focusable="false"
-        android:stateListAnimator="@null"
-        android:text="✕"
-        android:textColor="@color/soft"
-        android:textSize="18sp" />
+        android:src="@drawable/ic_close"
+        android:tint="#B5AFA7" />
 </LinearLayout>
