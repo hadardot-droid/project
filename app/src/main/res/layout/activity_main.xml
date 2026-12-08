@@ -259,6 +259,10 @@
                         <Button android:id="@+id/btnSentence" style="@style/SmallBtn" android:text="משפט" />
                     </LinearLayout>
 
+                    <include
+                        android:id="@+id/pronTag"
+                        layout="@layout/pron_box" />
+
                     <LinearLayout
                         android:id="@+id/exBox"
                         android:layout_width="match_parent"
@@ -496,6 +500,14 @@
                             android:textColor="#FFFFFF"
                             android:text="הבא" />
                     </LinearLayout>
+
+                    <include
+                        android:id="@+id/pronPrac"
+                        layout="@layout/pron_box"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp" />
 
                     <TextView
                         android:id="@+id/tvPracCount"

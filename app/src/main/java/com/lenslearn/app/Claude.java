@@ -56,6 +56,32 @@ public final class Claude {
         return ask(key, content);
     }
 
+    /** Judges a pronunciation attempt from what the phone's speech recogniser heard. */
+    public static JSONObject judge(String key, Lang l, Word w, java.util.List<String> heard, float[] conf) throws Exception {
+        StringBuilder cand = new StringBuilder();
+        for (int i = 0; i < heard.size(); i++) {
+            cand.append(i + 1).append(". \"").append(heard.get(i).replace("\"", "")).append('"');
+            if (conf != null && i < conf.length && conf[i] >= 0) cand.append(String.format(java.util.Locale.ROOT, " (confidence %.2f)", conf[i]));
+            cand.append('\n');
+        }
+        String prompt = "A Hebrew-speaking learner of " + l.en + " tried to say the word \"" + w.target.replace("\"", "") +
+            "\" (Hebrew: " + w.he.replace("\"", "") + "; pronunciation guide: " + w.translit.replace("\"", "") + ").\n" +
+            "The phone's speech recogniser, set to " + l.en + ", heard these candidates, best first:\n" + cand +
+            "You cannot hear the audio, only these candidates. Judge whether the learner said the target word clearly enough for a native speaker to understand it. " +
+            "The recogniser may write the right word differently (another script, kana instead of kanji, missing or different article, capital letters, missing accent marks, a plural): count that as correct. " +
+            "If the best candidate is a different word, work out which sound, syllable, stress or tone most likely went wrong, comparing the two words.\n" +
+            "Return ONLY a JSON object, no prose:\n" +
+            "{\"verdict\":\"correct|close|wrong\",\n" +
+            " \"score\":0-100,\n" +
+            " \"heard\":\"the best candidate, as the recogniser wrote it\",\n" +
+            " \"heardTr\":\"its pronunciation in simple English letters, or empty if it is the target word\",\n" +
+            " \"feedback\":\"one or two short, warm sentences in Hebrew: if correct, brief praise; otherwise the likely mistake and exactly how to fix it, quoting the sound or syllable\"}\n" +
+            "close = understandable but an obvious slip, or the right word appears only lower in the list.";
+        JSONArray content = new JSONArray();
+        content.put(new JSONObject().put("type", "text").put("text", prompt));
+        return ask(key, content);
+    }
+
     private static JSONObject ask(String key, JSONArray content) throws Exception {
         JSONObject body = new JSONObject()
             .put("model", MODEL)

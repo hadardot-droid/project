@@ -46,7 +46,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int REQ_CAMERA = 1, REQ_PICK = 2, PERM_CAMERA = 10;
+    private static final int REQ_CAMERA = 1, REQ_PICK = 2, PERM_CAMERA = 10, PERM_MIC = 11;
 
     private SharedPreferences prefs;
     private Store store;
@@ -72,6 +72,10 @@ public class MainActivity extends Activity {
     private TextView tvWordsEmpty;
     private final List<Word> shown = new ArrayList<>();
     private WordAdapter adapter;
+
+    private final Pronounce pron = new Pronounce();
+    private View pronTag, pronPrac, micRoot;
+    private Word micWord;
 
     private final List<Word> deck = new ArrayList<>();
     private int deckPos;
@@ -102,6 +106,14 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         if (pendingUri != null) out.putString("pending", pendingUri.toString());
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        pron.stop();
+        resetMic(pronTag);
+        resetMic(pronPrac);
     }
 
     @Override
@@ -136,6 +148,10 @@ public class MainActivity extends Activity {
         tvSaved = findViewById(R.id.tvSaved);
         btnSentence = findViewById(R.id.btnSentence);
         findViewById(R.id.btnSettings).setOnClickListener(v -> askKey(null));
+        pronTag = findViewById(R.id.pronTag);
+        pronPrac = findViewById(R.id.pronPrac);
+        pronTag.findViewById(R.id.btnMic).setOnClickListener(v -> startPron(pronTag, current));
+        pronPrac.findViewById(R.id.btnMic).setOnClickListener(v -> startPron(pronPrac, deck.isEmpty() ? null : deck.get(deckPos)));
     }
 
     // ---------------- language ----------------
@@ -243,6 +259,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == PERM_MIC) { onMicPermission(results); return; }
         if (code != PERM_CAMERA) return;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             openCamera();
@@ -481,6 +498,7 @@ public class MainActivity extends Activity {
             b.setOnClickListener(v -> retranslate(a[0], true));
             altsRow.addView(b, lp);
         }
+        clearPron(pronTag);
         tag.setVisibility(View.VISIBLE);
         viewCam.post(() -> ((android.widget.ScrollView) viewCam).smoothScrollTo(0, tag.getTop()));
     }
@@ -518,6 +536,125 @@ public class MainActivity extends Activity {
 
     private void msgOrToast(String t) {
         android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    // ---------------- pronunciation check ----------------
+    private void startPron(View root, Word w) {
+        if (w == null || busy) return;
+        if (!Pronounce.available(this)) {
+            showPron(root, "wrong", "אין זיהוי דיבור בטלפון", "", "כדי לבדוק הגייה צריך את אפליקציית Google או את שירות זיהוי הדיבור של הטלפון.");
+            return;
+        }
+        if (key().isEmpty()) { askKey(() -> startPron(root, w)); return; }
+        micRoot = root;
+        micWord = w;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            listen(root, w);
+        } else if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            new AlertDialog.Builder(this)
+                .setTitle("גישה למיקרופון")
+                .setMessage("כדי לבדוק את ההגייה שלכם האפליקציה צריכה לשמוע אתכם אומרים את המילה. ההקלטה לא נשמרת.")
+                .setPositiveButton("אישור", (d, x) -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERM_MIC))
+                .setNegativeButton("לא עכשיו", null)
+                .show();
+        } else {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERM_MIC);
+        }
+    }
+
+    private void onMicPermission(int[] results) {
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            if (micRoot != null && micWord != null) listen(micRoot, micWord);
+        } else if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            new AlertDialog.Builder(this)
+                .setTitle("המיקרופון חסום")
+                .setMessage("הגישה למיקרופון נדחתה. אפשר לאשר אותה בהגדרות האפליקציה, תחת הרשאות.")
+                .setPositiveButton("פתיחת הגדרות", (d, w) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null))))
+                .setNegativeButton("סגירה", null)
+                .show();
+        }
+    }
+
+    private void listen(View root, Word w) {
+        if (tts != null) tts.stop();
+        Button b = root.findViewById(R.id.btnMic);
+        b.setEnabled(false);
+        b.setText("🎙️ רגע…");
+        root.findViewById(R.id.pronResult).setVisibility(View.GONE);
+        final Lang l = Lang.of(w.lang);
+        pron.listen(this, l.bcp, new Pronounce.Callback() {
+            @Override public void onListening() { b.setText("🎙️ מקשיב… אמרו: " + w.target); }
+
+            @Override public void onHeard(List<String> heard, float[] conf) {
+                root.post(pron::stop);
+                b.setText("בודק את ההגייה…");
+                judge(root, w, l, heard, conf);
+            }
+
+            @Override public void onError(String m) {
+                root.post(pron::stop);
+                resetMic(root);
+                showPron(root, "close", "לא הצלחתי לשמוע", "", m);
+            }
+        });
+    }
+
+    private void judge(View root, Word w, Lang l, List<String> heard, float[] conf) {
+        final String k = key();
+        new Thread(() -> {
+            JSONObject r = null;
+            try { r = Claude.judge(k, l, w, heard, conf); } catch (Exception ignored) { }
+            final JSONObject res = r;
+            runOnUiThread(() -> {
+                resetMic(root);
+                if (res != null) {
+                    String verdict = res.optString("verdict", "close");
+                    String best = res.optString("heard", heard.get(0));
+                    String bestTr = res.optString("heardTr", "");
+                    showPron(root, verdict, title(verdict, res.optInt("score", -1)),
+                        "הטלפון שמע: " + best + (bestTr.isEmpty() ? "" : "  (" + bestTr + ")"),
+                        res.optString("feedback", ""));
+                } else {
+                    boolean ok = Pronounce.roughMatch(w.target, heard);
+                    showPron(root, ok ? "correct" : "wrong", title(ok ? "correct" : "wrong", -1),
+                        "הטלפון שמע: " + heard.get(0),
+                        ok ? "" : "הקשיבו שוב להגייה, נסו לאט ולפי התעתיק: " + w.translit);
+                }
+            });
+        }).start();
+    }
+
+    private static String title(String verdict, int score) {
+        String t = "correct".equals(verdict) ? "✓ מצוין! הגייה נכונה" : "close".equals(verdict) ? "כמעט! עוד ניסיון" : "✗ עוד לא. נסו שוב";
+        return score >= 0 ? t + "  ·  " + score + "/100" : t;
+    }
+
+    private void showPron(View root, String verdict, String title, String heard, String tip) {
+        View box = root.findViewById(R.id.pronResult);
+        box.setBackgroundResource("correct".equals(verdict) ? R.drawable.pron_good
+            : "close".equals(verdict) ? R.drawable.pron_close : R.drawable.pron_bad);
+        ((TextView) root.findViewById(R.id.tvPronTitle)).setText(title);
+        TextView h = root.findViewById(R.id.tvPronHeard);
+        h.setText(heard);
+        h.setVisibility(heard.isEmpty() ? View.GONE : View.VISIBLE);
+        TextView t = root.findViewById(R.id.tvPronTip);
+        t.setText(tip);
+        t.setVisibility(tip.isEmpty() ? View.GONE : View.VISIBLE);
+        box.setVisibility(View.VISIBLE);
+    }
+
+    private void resetMic(View root) {
+        if (root == null) return;
+        Button b = root.findViewById(R.id.btnMic);
+        b.setEnabled(true);
+        b.setText("🎤 נסו להגיד בעצמכם");
+    }
+
+    private void clearPron(View root) {
+        pron.stop();
+        resetMic(root);
+        root.findViewById(R.id.pronResult).setVisibility(View.GONE);
     }
 
     // ---------------- vocabulary ----------------
@@ -632,6 +769,7 @@ public class MainActivity extends Activity {
         ((TextView) findViewById(R.id.tvPracRead)).setText(w.heRead.isEmpty() ? "" : "נשמע כמו: " + w.heRead);
         findViewById(R.id.pracAns).setVisibility(View.GONE);
         findViewById(R.id.btnReveal).setVisibility(View.VISIBLE);
+        clearPron(pronPrac);
         ((TextView) findViewById(R.id.tvPracCount)).setText((deckPos + 1) + " מתוך " + deck.size());
     }
 }
