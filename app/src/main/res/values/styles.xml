@@ -78,11 +78,20 @@
         <item name="android:textColor">@color/tagInk</item>
         <item name="android:background">@drawable/pill_on_tag</item>
         <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">11sp</item>
+        <item name="android:autoSizeMaxTextSize">14sp</item>
     </style>
 
     <!-- Secondary action on white -->
     <style name="GhostBtn" parent="Btn">
         <item name="android:layout_height">48dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
         <item name="android:paddingStart">18dp</item>
         <item name="android:paddingEnd">18dp</item>
         <item name="android:textSize">15sp</item>

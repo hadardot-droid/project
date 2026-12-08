@@ -227,8 +227,20 @@
                             android:layout_marginTop="12dp"
                             android:orientation="horizontal">
 
-                            <Button android:id="@+id/btnSlow" style="@style/TagPill" android:text="השמעה איטית" />
-                            <Button android:id="@+id/btnSentence" style="@style/TagPill" android:text="השמעת המשפט" />
+                            <Button
+                                android:id="@+id/btnSlow"
+                                style="@style/TagPill"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:text="השמעה לאט" />
+
+                            <Button
+                                android:id="@+id/btnSentence"
+                                style="@style/TagPill"
+                                android:layout_width="0dp"
+                                android:layout_marginEnd="0dp"
+                                android:layout_weight="1"
+                                android:text="השמעת משפט" />
                         </LinearLayout>
 
                         <include
@@ -279,12 +291,18 @@
                             android:textColor="@color/tagInk"
                             android:textSize="14sp" />
 
-                        <LinearLayout
-                            android:id="@+id/altsRow"
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:orientation="horizontal" />
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:id="@+id/altsRow"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
 
                         <LinearLayout
                             android:layout_width="match_parent"
